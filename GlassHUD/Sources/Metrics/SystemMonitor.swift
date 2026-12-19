@@ -2,6 +2,50 @@ import Foundation
 import SwiftUI
 import Combine
 
+private struct MetricsSnapshot: Sendable {
+    let cpu: CPUStats
+    let gpu: GPUStats
+    let memory: MemoryStats
+    let network: NetworkStats
+    let disk: DiskStats?
+    let battery: BatteryStats
+    let topProcesses: [ProcessItem]
+    let health: SystemHealthStats
+}
+
+private final class MetricsSampler: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "com.liquidstats.sampler", qos: .utility)
+    private let cpuMonitor = CPUMonitor()
+    private let gpuMonitor = GPUMonitor()
+    private let memoryMonitor = MemoryMonitor()
+    private let networkMonitor = NetworkMonitor()
+    private let diskMonitor = DiskMonitor()
+    private let batteryMonitor = BatteryMonitor()
+    private let processMonitor = ProcessMonitor()
+    private let healthMonitor = SystemHealthMonitor()
+    private var tickCount = 0
+
+    func sampleAsync() async -> MetricsSnapshot {
+        await withCheckedContinuation { continuation in
+            queue.async { [self] in
+                let includeDisk = tickCount % 5 == 0
+                tickCount += 1
+                let snapshot = MetricsSnapshot(
+                    cpu: cpuMonitor.sample(),
+                    gpu: gpuMonitor.sample(),
+                    memory: memoryMonitor.sample(),
+                    network: networkMonitor.sample(),
+                    disk: includeDisk ? diskMonitor.sample() : nil,
+                    battery: batteryMonitor.sample(),
+                    topProcesses: processMonitor.sample(),
+                    health: healthMonitor.sample()
+                )
+                continuation.resume(returning: snapshot)
+            }
+        }
+    }
+}
+
 @MainActor
 public final class SystemMonitor: ObservableObject {
     @Published public var cpu: CPUStats = CPUStats()
@@ -34,17 +78,8 @@ public final class SystemMonitor: ObservableObject {
     public var onModeChanged: ((Bool) -> Void)?
     public var onCloseRequested: (() -> Void)?
     
-    private let cpuMonitor = CPUMonitor()
-    private let gpuMonitor = GPUMonitor()
-    private let memoryMonitor = MemoryMonitor()
-    private let networkMonitor = NetworkMonitor()
-    private let diskMonitor = DiskMonitor()
-    private let batteryMonitor = BatteryMonitor()
-    private let processMonitor = ProcessMonitor()
-    private let healthMonitor = SystemHealthMonitor()
-    
+    private let sampler = MetricsSampler()
     private var timerTask: Task<Void, Never>?
-    private var tickCount = 0
     
     public init() {
         refreshAll()
@@ -56,19 +91,25 @@ public final class SystemMonitor: ObservableObject {
     }
     
     public func refreshAll() {
-        self.cpu = self.cpuMonitor.sample()
-        self.gpu = self.gpuMonitor.sample()
-        self.memory = self.memoryMonitor.sample()
-        self.network = self.networkMonitor.sample()
-        self.battery = self.batteryMonitor.sample()
-        self.health = self.healthMonitor.sample()
-        self.topProcesses = self.processMonitor.sample()
-        
-        // Disk stats refresh every 5 ticks to save IO
-        if tickCount % 5 == 0 {
-            self.disk = self.diskMonitor.sample()
+        Task { [weak self] in
+            guard let self else { return }
+            let snapshot = await self.sampler.sampleAsync()
+            guard !Task.isCancelled else { return }
+            self.apply(snapshot)
         }
-        tickCount += 1
+    }
+
+    private func apply(_ snapshot: MetricsSnapshot) {
+        self.cpu = snapshot.cpu
+        self.gpu = snapshot.gpu
+        self.memory = snapshot.memory
+        self.network = snapshot.network
+        if let disk = snapshot.disk {
+            self.disk = disk
+        }
+        self.battery = snapshot.battery
+        self.topProcesses = snapshot.topProcesses
+        self.health = snapshot.health
     }
     
     private func startTimer() {
