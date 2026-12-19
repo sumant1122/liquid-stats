@@ -2,6 +2,7 @@
 
 A lightweight, native **floating frosted-glass system monitor** for macOS built with Swift and SwiftUI.
 
+[![CI](https://img.shields.io/github/actions/workflow/status/sumant1122/liquid-stats/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/sumant1122/liquid-stats/actions/workflows/ci.yml)
 ![LiquidStats](https://img.shields.io/badge/macOS-14.0%2B-blue?style=flat-square&logo=apple)
 ![Swift](https://img.shields.io/badge/Swift-6.0%2B-orange?style=flat-square&logo=swift)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
