@@ -59,7 +59,12 @@ LiquidStats queries macOS via direct in-memory Mach traps rather than spawning s
 
 ## 🚀 Quick Start
 
-### Build & Run
+### Install via Homebrew
+```bash
+brew install --cask sumant1122/tap/liquid-stats
+```
+
+### Build & Run from Source
 From the terminal, run:
 ```bash
 ./run.sh
