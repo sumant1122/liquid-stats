@@ -2,7 +2,7 @@ import SwiftUI
 
 public struct GlassHUDView: View {
     @ObservedObject public var monitor: SystemMonitor
-    @State private var isHovering = false
+    @State private var isHoveringClose = false
     
     public init(monitor: SystemMonitor) {
         self.monitor = monitor
@@ -38,15 +38,11 @@ public struct GlassHUDView: View {
                 )
         )
         .padding(10)
-        .onHover { hovering in
-            withAnimation(.easeInOut(duration: 0.18)) {
-                isHovering = hovering
-            }
-        }
         .contextMenu {
             contextMenuItems
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: monitor.isCompactMode)
+        .preferredColorScheme(.dark)
     }
     
     // MARK: - Expanded Layout
@@ -106,7 +102,7 @@ public struct GlassHUDView: View {
                     Button {
                         monitor.isCompactMode.toggle()
                     } label: {
-                        Image(systemName: "arrow.up.right.and.arrow.down.left")
+                        Image(systemName: monitor.isCompactMode ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundColor(.white.opacity(0.7))
                             .frame(width: 20, height: 20)
@@ -124,10 +120,15 @@ public struct GlassHUDView: View {
                             .font(.system(size: 9, weight: .bold))
                             .foregroundColor(.white.opacity(0.7))
                             .frame(width: 20, height: 20)
-                            .background(Color.red.opacity(isHovering ? 0.6 : 0.2))
+                            .background(Color.red.opacity(isHoveringClose ? 0.75 : 0.22))
                             .clipShape(Circle())
                     }
                     .buttonStyle(.plain)
+                    .onHover { hovering in
+                        withAnimation(.easeInOut(duration: 0.15)) {
+                            isHoveringClose = hovering
+                        }
+                    }
                     .help("Close HUD")
                 }
             }

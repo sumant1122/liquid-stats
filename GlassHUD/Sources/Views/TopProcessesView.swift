@@ -71,7 +71,9 @@ public struct TopProcessesView: View {
                             Text(String(format: "%.1f%%", item.cpuPercent))
                                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
                                 .foregroundColor(item.cpuPercent > 50.0 ? .orange : .white.opacity(0.85))
-                                .frame(width: 42, alignment: .trailing)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                                .frame(width: 50, alignment: .trailing)
                         }
                     }
                 }
