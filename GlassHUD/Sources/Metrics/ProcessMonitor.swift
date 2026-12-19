@@ -11,13 +11,32 @@ public final class ProcessMonitor {
     private var lastSampleTime: Date = Date()
     private var hasPrevious = false
     private let myPid = getpid()
+    private let timebaseNumer: UInt32
+    private let timebaseDenom: UInt32
     
-    public init() {}
+    public init() {
+        var info = mach_timebase_info_data_t()
+        if mach_timebase_info(&info) == KERN_SUCCESS, info.denom != 0 {
+            self.timebaseNumer = info.numer
+            self.timebaseDenom = info.denom
+        } else {
+            self.timebaseNumer = 1
+            self.timebaseDenom = 1
+        }
+    }
+
+    public static func ticksToNanoseconds(_ ticks: UInt64, numer: UInt32, denom: UInt32) -> Double {
+        guard denom != 0 else { return Double(ticks) }
+        return Double(ticks) * (Double(numer) / Double(denom))
+    }
     
     public func sample() -> [ProcessItem] {
-        var pids = [pid_t](repeating: 0, count: 2048)
-        let bytesUsed = proc_listpids(UInt32(PROC_ALL_PIDS), 0, &pids, Int32(MemoryLayout<pid_t>.size * pids.count))
-        let numPids = Int(bytesUsed) / MemoryLayout<pid_t>.size
+        let estimatedBytes = proc_listpids(UInt32(PROC_ALL_PIDS), 0, nil, 0)
+        let pidSize = MemoryLayout<pid_t>.size
+        let capacity = max(Int(estimatedBytes) / pidSize + 128, 512)
+        var pids = [pid_t](repeating: 0, count: capacity)
+        let bytesUsed = proc_listpids(UInt32(PROC_ALL_PIDS), 0, &pids, Int32(pidSize * pids.count))
+        let numPids = Int(bytesUsed) / pidSize
         guard numPids > 0 else { return [] }
         
         let now = Date()
@@ -70,12 +89,13 @@ public final class ProcessMonitor {
         for (pid, current) in currentSamples {
             guard let prev = oldSamples[pid] else { continue }
             if current.totalTime >= prev.totalTime {
-                let deltaNs = Double(current.totalTime - prev.totalTime)
+                let deltaTicks = current.totalTime - prev.totalTime
+                let deltaNs = Self.ticksToNanoseconds(deltaTicks, numer: timebaseNumer, denom: timebaseDenom)
                 let percent = (deltaNs / intervalNs) * 100.0
                 
                 // Keep processes with at least minimal activity and ignore self
                 if percent >= 0.05 && current.name != "GlassHUD" {
-                    let cleanName = cleanProcessName(current.name)
+                    let cleanName = Self.cleanProcessName(current.name)
                     if let existing = aggregated[cleanName] {
                         aggregated[cleanName] = (pid: existing.pid, cpuPercent: existing.cpuPercent + percent)
                     } else {
@@ -93,7 +113,7 @@ public final class ProcessMonitor {
         return Array(results.prefix(3))
     }
     
-    private func cleanProcessName(_ raw: String) -> String {
+    static func cleanProcessName(_ raw: String) -> String {
         // Beautify helper process names
         var name = raw
         if name.hasSuffix(" Helper (Renderer)") {
