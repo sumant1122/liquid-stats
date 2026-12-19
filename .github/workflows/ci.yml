@@ -8,7 +8,7 @@ on:
 
 jobs:
   build:
-    name: Build & Verify (macOS)
+    name: Build, Test & Verify (macOS)
     runs-on: macos-latest
 
     steps:
@@ -19,6 +19,9 @@ jobs:
         run: |
           swift --version
           sw_vers
+
+      - name: Run Metrics Tests
+        run: make test
 
       - name: Build LiquidStats App Bundle
         run: |

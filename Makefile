@@ -1,9 +1,18 @@
-.PHONY: all build run stop clean
+.PHONY: all build run stop clean test benchmark
+
+SDK_PATH := $(shell xcrun --show-sdk-path 2>/dev/null)
 
 all: build
 
 build:
 	@./GlassHUD/build.sh
+
+test:
+	@mkdir -p /tmp/clang-cache
+	@swiftc -sdk "$(SDK_PATH)" -module-cache-path /tmp/clang-cache \
+		-framework Foundation -framework SwiftUI -framework IOKit -framework CoreWLAN \
+		GlassHUD/Sources/Metrics/*.swift Scripts/test_metrics.swift -o /tmp/liquid-tests \
+		&& /tmp/liquid-tests && rm -f /tmp/liquid-tests
 
 run: build
 	@./run.sh
@@ -17,4 +26,4 @@ clean:
 
 benchmark:
 	@mkdir -p /tmp/clang-cache
-	@swiftc -sdk /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk -module-cache-path /tmp/clang-cache -O Scripts/benchmark.swift -o /tmp/liquid-bench && /tmp/liquid-bench && rm -f /tmp/liquid-bench
+	@swiftc -sdk "$(SDK_PATH)" -module-cache-path /tmp/clang-cache -O Scripts/benchmark.swift -o /tmp/liquid-bench && /tmp/liquid-bench && rm -f /tmp/liquid-bench
